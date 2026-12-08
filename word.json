@@ -1,10 +1,10 @@
 {
   "library_config": {
-    "updated_at": "2026年12月8日 16:53",
     "libraries": [
       {
         "id": "lib_688",
         "name": "688高考高频词",
+        "updated_at": "2026年12月8日 09:00",
         "words": [
           {
             "en": "personal",
@@ -2763,6 +2763,7 @@
       {
         "id": "lib_3000",
         "name": "考纲3000词",
+        "updated_at": "2026年12月8日 10:30",
         "words": [
           {
             "en": "law",
@@ -14749,6 +14750,7 @@
       {
         "id": "lib_3500",
         "name": "考纲3500词",
+        "updated_at": "2026年12月8日 12:00",
         "words": [
           {
             "en": "a",
@@ -30099,6 +30101,7 @@
       {
         "id": "lib_phrases",
         "name": "动词短语",
+        "updated_at": "2026年12月8日 14:30",
         "words": [
           {
             "en": "break down",
@@ -31221,6 +31224,7 @@
       {
         "id": "lib_words",
         "name": "自定义词库",
+        "updated_at": "2026年12月8日 16:30",
         "words": [
           {
             "en": "key",
