@@ -992,25 +992,34 @@ function reportVisit(city, ip){
 }
 
 function loadCity(cb){
-  var settled = false;
-  var timer = setTimeout(function(){ if(!settled){ settled = true; cb('', ''); } }, 3000);
+  var done = false, timer = setTimeout(function(){ finish('', ''); }, 4200);
 
-  window.__ipLoc = function(d){
-    if(settled) return;
-    settled = true;
+  function finish(city, ip){
+    if(done) return;
+    done = true;
     clearTimeout(timer);
-    var c = '', ip = '';
-    if(d){
-      c = tidyCity(d.city) || tidyCity(d.pro) || '';
-      ip = String(d.ip || '').slice(0, 20);
-    }
-    cb(c, ip);
-  };
+    cb(city || '', ip || '');
+  }
 
-  var sc = document.createElement('script');
-  sc.src = 'https://whois.pconline.com.cn/ipJson.jsp?callback=__ipLoc&json=true&_=' + Date.now();
-  sc.onerror = function(){ if(!settled){ settled = true; clearTimeout(timer); cb('', ''); } };
-  document.head.appendChild(sc);
+  function fromSb(){
+    fetch('https://api.ip.sb/geoip', { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        finish(tidyCity(d.city || d.region || ''), String(d.ip || '').slice(0, 24));
+      })
+      .catch(function(){ finish('', ''); });
+  }
+
+  fetch('https://api.vore.top/api/IPdata', { cache: 'no-store' })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var info = (d && d.ipdata) || {}, head = (d && d.ipinfo) || {};
+      var city = tidyCity(info.info2) || tidyCity(info.info1) || '';
+      var ip = String(head.text || '').slice(0, 24);
+      if(city || ip) finish(city, ip);
+      else fromSb();
+    })
+    .catch(fromSb);
 }
 
 canvas.style.filter = 'none';
