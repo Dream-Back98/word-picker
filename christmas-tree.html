@@ -153,6 +153,42 @@ SPR.white  = makeSprite('#ffffff', true);
 SPR.gold   = makeSprite('#ffd98a', true);
 SPR.warm   = makeSprite('#ffb457', false);
 
+/* 五角星贴图（带外发光） */
+function makeStarSprite(size, inner, outer, glow){
+  var cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  var g = cv.getContext('2d');
+  var C = size/2, R = size*0.44, r = R*0.435, i, ang, rad, px, py;
+
+  var grd = g.createRadialGradient(C, C, 0, C, C, size/2);
+  grd.addColorStop(0,    'rgba('+glow+',0.34)');
+  grd.addColorStop(0.16, 'rgba('+glow+',0.10)');
+  grd.addColorStop(0.46, 'rgba('+glow+',0)');
+  grd.addColorStop(1,    'rgba('+glow+',0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, size, size);
+
+  g.beginPath();
+  for(i=0;i<10;i++){
+    ang = -Math.PI/2 + i*Math.PI/5;
+    rad = (i%2===0) ? R : r;
+    px = C + Math.cos(ang)*rad;
+    py = C + Math.sin(ang)*rad;
+    if(i===0) g.moveTo(px,py); else g.lineTo(px,py);
+  }
+  g.closePath();
+  var lg = g.createLinearGradient(C, C-R, C, C+R);
+  lg.addColorStop(0, inner);
+  lg.addColorStop(1, outer);
+  g.fillStyle = lg;
+  g.shadowColor = 'rgba('+glow+',1)';
+  g.shadowBlur = size*0.10;
+  g.fill();
+  return cv;
+}
+var STARSPR = makeStarSprite(128, '#fff4d0', '#ffb42e', '255,196,90');
+var STARSPR_C = makeStarSprite(128, '#f2fbff', '#7ec9ff', '150,205,255');
+
 /* ==================== 粒子数据 ==================== */
 function alloc(n){
   return {
@@ -167,6 +203,7 @@ var tree = alloc(CFG.N_TREE);
 var band = alloc(CFG.N_BAND);
 var orb  = alloc(CFG.N_ORB);
 var trunk = alloc(160);
+var deco  = alloc(16);
 
 function commit(g){
   for(var i=0;i<g.n;i++){ g.px[i]=g.x[i]; g.py[i]=g.y[i]; g.pz[i]=g.z[i]; }
@@ -250,6 +287,28 @@ function commit(g){
   commit(g);
 })();
 
+/* ---- 树上星形挂饰 ---- */
+(function buildDeco(){
+  var g = deco, i, u, layerPos, layerIdx, tIn, baseR, R, ang;
+  for(i=0;i<g.n;i++){
+    u = 0.14 + Math.random()*0.78;
+    layerPos = u * CFG.LAYERS;
+    layerIdx = Math.min(CFG.LAYERS-1, Math.floor(layerPos));
+    tIn = layerPos - layerIdx;
+    baseR = CFG.TREE_R * (layerIdx + 1) / CFG.LAYERS;
+    R = baseR * (1 - 0.46 * Math.pow(tIn, 0.72)) * 1.03;
+    ang = Math.random() * Math.PI * 2;
+    g.x[i] = Math.cos(ang) * R;
+    g.z[i] = Math.sin(ang) * R;
+    g.y[i] = CFG.TREE_H * (1 - u);
+    g.color[i] = Math.random() < 0.55 ? 'g' : 'c';
+    g.size[i] = 0.062 + Math.random()*0.042;
+    g.phase[i] = Math.random() * Math.PI * 2;
+    g.alpha[i] = 0.72;
+  }
+  commit(g);
+})();
+
 /* ---- 树干 ---- */
 (function buildTrunk(){
   var g = trunk, i, a, r, yy;
@@ -291,7 +350,9 @@ var stars = [];
       x: Math.random(), y: Math.random()*0.82,
       r: 0.35 + Math.random()*1.1,
       ph: Math.random()*Math.PI*2,
-      sp: 0.6 + Math.random()*2.2
+      sp: 0.6 + Math.random()*2.2,
+      star: Math.random() < 0.085,
+      rs: 0.25 + Math.random()*0.75
     });
   }
 })();
@@ -431,8 +492,8 @@ function autoFire(){
 
 /* ==================== 交互 ==================== */
 function explode(){
-  var groups = [tree, band, orb], gi, g, i, nx, ny, nz, len, power;
-  for(gi=0; gi<3; gi++){
+  var groups = [tree, band, orb, deco], gi, g, i, nx, ny, nz, len, power;
+  for(gi=0; gi<4; gi++){
     g = groups[gi];
     for(i=0;i<g.n;i++){
       nx = g.px[i];
@@ -563,9 +624,19 @@ function drawStars(){
   for(i=0;i<stars.length;i++){
     st = stars[i];
     tw = 0.35 + 0.65 * (0.5 + 0.5*Math.sin(time * st.sp + st.ph));
-    s = st.r * 6.2;
-    ctx.globalAlpha = tw * 0.8;
-    ctx.drawImage(SPR[STARC], st.x*W - s/2, st.y*H - s/2, s, s);
+    if(st.star){
+      s = st.r * 7.2;
+      ctx.globalAlpha = tw * 0.85;
+      ctx.save();
+      ctx.translate(st.x*W, st.y*H);
+      ctx.rotate(time * st.rs * 0.5 + st.ph);
+      ctx.drawImage(STARSPR, -s/2, -s/2, s, s);
+      ctx.restore();
+    }else{
+      s = st.r * 6.2;
+      ctx.globalAlpha = tw * 0.8;
+      ctx.drawImage(SPR[STARC], st.x*W - s/2, st.y*H - s/2, s, s);
+    }
   }
 }
 
@@ -583,17 +654,53 @@ function drawSnow(dt){
   }
 }
 
+function drawDecoStars(cosTilt, sinTilt){
+  var g = deco, i, x, y, z, rx, ry, rz, zc, k, sx, sy, s, al, tw, spr;
+  for(i=0;i<g.n;i++){
+    x = g.px[i]; y = g.py[i] - CFG.TREE_H*0.5; z = g.pz[i];
+    rx = x*cosY - z*sinY;
+    rz = x*sinY + z*cosY;
+    ry = y*cosTilt - rz*sinTilt;
+    rz = y*sinTilt + rz*cosTilt;
+    zc = rz + CFG.CAMZ;
+    if(zc < 0.35) continue;
+    k = focal / zc;
+    sx = cx + rx*k;
+    sy = cy - ry*k;
+    if(sx < -160 || sx > W+160 || sy < -160 || sy > H+160) continue;
+    tw = 0.58 + 0.42*Math.sin(time*2.1 + g.phase[i]);
+    al = g.alpha[i] * (0.45 + tw*0.62) * (1 + pulse*0.4);
+    if(al > 1) al = 1;
+    s = g.size[i] * k * 2.9 * (1 + pulse*0.3) * (0.85 + tw*0.3);
+    spr = g.color[i] === 'c' ? STARSPR_C : STARSPR;
+    ctx.globalAlpha = al;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(time*0.5 + g.phase[i]);
+    ctx.drawImage(spr, -s/2, -s/2, s, s);
+    ctx.restore();
+  }
+}
+
 function drawTopStar(){
   var ry = (CFG.TREE_H + 0.24) - CFG.TREE_H*0.5;
   var k = focal / CFG.CAMZ;
   var sx = cx, sy = cy - ry * k;
   var tw = 0.72 + 0.28 * Math.sin(time * 2.1);
-  var size = (0.42 + 0.09 * tw + pulse * 0.26) * k * 2.4;
+  var size = (0.42 + 0.09 * tw + pulse * 0.26) * k * 1.55;
 
   ctx.globalAlpha = 0.5 * tw;
   var len = size * 2.6, th = size * 0.30;
   ctx.drawImage(SPR.gold, sx - len/2, sy - th/2, len, th);
   ctx.drawImage(SPR.gold, sx - th/2, sy - len/2, th, len);
+
+  var ss = size * 0.88;
+  ctx.globalAlpha = 0.7 + 0.3*tw;
+  ctx.save();
+  ctx.translate(sx, sy);
+  ctx.rotate(time * 0.35);
+  ctx.drawImage(STARSPR, -ss/2, -ss/2, ss, ss);
+  ctx.restore();
 
   ctx.globalAlpha = 0.95;
   ctx.drawImage(SPR.white, sx - size*0.42, sy - size*0.42, size*0.84, size*0.84);
@@ -726,6 +833,7 @@ function frame(now){
   stepGroup(band, dtf);
   stepGroup(orb, dtf);
   stepGroup(trunk, dtf);
+  stepGroup(deco, dtf);
 
   themeTick(dt);
 
@@ -739,6 +847,7 @@ function frame(now){
   drawGroup(band, cosTilt, sinTilt, 1.00, 1, 1 + pulse*0.45);
   drawGroup(orb,  cosTilt, sinTilt, 1.00, 0, 1 + pulse*0.35);
   drawGroup(trunk, cosTilt, sinTilt, 0.90, 0, 1);
+  drawDecoStars(cosTilt, sinTilt);
 
   drawTopStar();
   drawSnow(dt);
