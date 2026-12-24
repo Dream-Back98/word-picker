@@ -927,10 +927,11 @@ function visitorId(){
 }
 
 function shouldReport(){
+  if(/[?&]fresh=1/.test(location.search)) return true;
   try{
     var last = parseInt(localStorage.getItem('xmas_last') || '0', 10);
     var now = Date.now();
-    if(now - last < 20 * 60 * 1000) return false;
+    if(now - last < 3 * 60 * 1000) return false;
     localStorage.setItem('xmas_last', '' + now);
     return true;
   }catch(e){ return true; }
